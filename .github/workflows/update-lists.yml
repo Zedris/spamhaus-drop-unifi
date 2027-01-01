@@ -1,4 +1,4 @@
-name: Update Spamhaus DROP Lists
+name: Update Blocklists for UniFi
 
 on:
   schedule:
@@ -11,7 +11,7 @@ permissions:
   contents: write
 
 concurrency:
-  group: update-spamhaus-drop
+  group: update-unifi-blocklists
   cancel-in-progress: false
 
 jobs:
@@ -26,21 +26,23 @@ jobs:
         with:
           python-version: "3.13"
 
-      - name: Fetch and convert Spamhaus DROP JSON feeds
+      - name: Fetch and convert Spamhaus DROP and FireHOL Level 1
         run: python convert_spamhaus.py --output-dir .
 
       - name: Commit and push if lists changed
         run: |
-          if git diff --quiet drop_v4.txt drop_v6.txt && [ -z "$(git ls-files --others --exclude-standard drop_v4.txt drop_v6.txt)" ]; then
-            echo "No changes to Spamhaus DROP lists."
+          FILES="drop_v4.txt drop_v6.txt firehol_level1_v4.txt"
+          if git diff --quiet $FILES && [ -z "$(git ls-files --others --exclude-standard $FILES)" ]; then
+            echo "No changes to blocklists."
             exit 0
           fi
 
           V4_COUNT=$(wc -l < drop_v4.txt | tr -d ' ')
           V6_COUNT=$(wc -l < drop_v6.txt | tr -d ' ')
+          FH_COUNT=$(wc -l < firehol_level1_v4.txt | tr -d ' ')
 
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add drop_v4.txt drop_v6.txt
-          git commit -m "Update Spamhaus DROP lists (v4: ${V4_COUNT}, v6: ${V6_COUNT})"
+          git add $FILES
+          git commit -m "Update blocklists (spamhaus v4: ${V4_COUNT}, v6: ${V6_COUNT}, firehol l1: ${FH_COUNT})"
           git push
