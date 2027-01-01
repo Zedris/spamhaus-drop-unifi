@@ -21,36 +21,43 @@ Every output file is strictly formatted for UniFi:
 
 ## Add to UniFi Network 11+
 
+Requires **UniFi Network 11 or later** on a gateway using the **Zone-Based Firewall**.
+
 ### 1. Create the Dynamic Network Lists
-Go to **Settings → Profiles → Network Lists** (or **Networks → Network Lists**) → **Create New**:
+Go to **Settings → Profiles → Network Lists** (or **Networks → Network Lists**) → **Create New** (use **Source:** `Dynamic` and **Refresh Interval:** `24 hours` for all lists):
 
-1. **Spamhaus DROP - IPv4**
-   - **Type:** `IP` (IPv4) | **Source:** `Dynamic` | **Refresh:** `24 hours`
+**From this repository (Spamhaus DROP + FireHOL Level 1):**
+1. **Spamhaus DROP IPv4** (`Type: IP — IPv4`)
    - **URL:** `https://raw.githubusercontent.com/Zedris/spamhaus-drop-unifi/main/drop_v4.txt`
-
-2. **Spamhaus DROP - IPv6**
-   - **Type:** `IP` (IPv6) | **Source:** `Dynamic` | **Refresh:** `24 hours`
+2. **Spamhaus DROP IPv6** (`Type: IP — IPv6`)
    - **URL:** `https://raw.githubusercontent.com/Zedris/spamhaus-drop-unifi/main/drop_v6.txt`
-
-3. **FireHOL Level 1 - IPv4**
-   - **Type:** `IP` (IPv4) | **Source:** `Dynamic` | **Refresh:** `24 hours`
+3. **FireHOL Level 1 IPv4** (`Type: IP — IPv4`)
    - **URL:** `https://raw.githubusercontent.com/Zedris/spamhaus-drop-unifi/main/firehol_level1_v4.txt`
 
-### 2. Add Zone-Based Firewall Policies
-Go to **Settings → Security → Policy Table** (Zone-Based Firewall) → **Create New Policy**:
+**Optional companion lists — [Vetter](https://vetter.sh/setup/unifi/) (live attacker IPs, already UniFi-formatted):**
+4. **Vetter IPv4** (`Type: IP — IPv4`)
+   - **URL:** `https://vetter.sh/lists/vetter-all-7d.v4.txt`
+5. **Vetter IPv6** (`Type: IP — IPv6`)
+   - **URL:** `https://vetter.sh/lists/vetter-all-7d.v6.txt`
 
-1. **Block Inbound to Internal:**
+### 2. Add Zone-Based Firewall Policies
+Go to **Settings → Policy Table → Create New Policy**. Create **both** inbound policies (`Internal` and `Gateway`) and **place them above any Allow policies** (such as Port Forward or VPN Allow rules) in each zone pair:
+
+1. **Block Inbound to Internal (Protects LAN & Port Forwards):**
    - **Action:** `Block`
-   - **Source Zone:** `External` → select `Spamhaus DROP - IPv4`, `Spamhaus DROP - IPv6`, and `FireHOL Level 1 - IPv4` (plus your Vetter lists)
-   - **Destination Zone:** `Internal`
-2. **Block Inbound to Gateway:**
+   - **Source Zone:** `External` → **Source:** `Spamhaus DROP IPv4`, `Spamhaus DROP IPv6`, `FireHOL Level 1 IPv4`, `Vetter IPv4`, `Vetter IPv6`
+   - **Destination Zone:** `Internal` → **Destination:** `Any`
+   - *(Place above any Port Forward / Allow rules. If you forward ports to a custom zone like `DMZ`, add the same policy for `External → DMZ`.)*
+2. **Block Inbound to Gateway (Protects Router & VPN Ports):**
    - **Action:** `Block`
-   - **Source Zone:** `External` → select the same blocklists
-   - **Destination Zone:** `Gateway`
-3. *(Optional)* **Block Outbound to Known-Bad Infrastructure:**
+   - **Source Zone:** `External` → **Source:** `Spamhaus DROP IPv4`, `Spamhaus DROP IPv6`, `FireHOL Level 1 IPv4`, `Vetter IPv4`, `Vetter IPv6`
+   - **Destination Zone:** `Gateway` → **Destination:** `Any`
+   - *(Place above any VPN or WAN Allow rules on the Gateway.)*
+3. *(Optional, Recommended)* **Block Outbound to Known-Bad Infrastructure:**
    - **Action:** `Block`
-   - **Source Zone:** `Internal`
-   - **Destination Zone:** `External` → select `Spamhaus DROP - IPv4`, `Spamhaus DROP - IPv6`, and `FireHOL Level 1 - IPv4`
+   - **Source Zone:** `Internal` → **Source:** `Any`
+   - **Destination Zone:** `External` → **Destination:** `Spamhaus DROP IPv4`, `Spamhaus DROP IPv6`, `FireHOL Level 1 IPv4`
+   - *(Keep Vetter inbound-only as recommended by Vetter; place above your default Allow All outbound policy.)*
 
 ---
 
