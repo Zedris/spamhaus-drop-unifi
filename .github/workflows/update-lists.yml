@@ -1,0 +1,46 @@
+name: Update Spamhaus DROP Lists
+
+on:
+  schedule:
+    # Run twice daily (04:23 and 16:23 UTC) to respect Spamhaus fair-use limits
+    # and avoid top-of-the-hour GitHub Actions load spikes.
+    - cron: "23 4,16 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: update-spamhaus-drop
+  cancel-in-progress: false
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Fetch and convert Spamhaus DROP JSON feeds
+        run: python convert_spamhaus.py --output-dir .
+
+      - name: Commit and push if lists changed
+        run: |
+          if git diff --quiet drop_v4.txt drop_v6.txt && [ -z "$(git ls-files --others --exclude-standard drop_v4.txt drop_v6.txt)" ]; then
+            echo "No changes to Spamhaus DROP lists."
+            exit 0
+          fi
+
+          V4_COUNT=$(wc -l < drop_v4.txt | tr -d ' ')
+          V6_COUNT=$(wc -l < drop_v6.txt | tr -d ' ')
+
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add drop_v4.txt drop_v6.txt
+          git commit -m "Update Spamhaus DROP lists (v4: ${V4_COUNT}, v6: ${V6_COUNT})"
+          git push
